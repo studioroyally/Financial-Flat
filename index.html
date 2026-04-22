@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel Administrativo Pessoal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-4 md:p-8">
+
+    <div id="modalCadastro" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden flex items-center justify-center">
+        <div class="bg-white p-6 rounded-lg w-96">
+            <h2 class="text-xl font-bold mb-4">Bem-vindo!</h2>
+            <input type="text" id="userName" placeholder="Seu Nome" class="w-full p-2 border mb-2 rounded">
+            <input type="text" id="userJob" placeholder="Sua Profissão" class="w-full p-2 border mb-4 rounded">
+            <button onclick="salvarPerfil()" class="w-full bg-blue-600 text-white py-2 rounded">Iniciar</button>
+        </div>
+    </div>
+
+    <div class="max-w-5xl mx-auto space-y-6">
+        <header class="flex justify-between items-center bg-white p-4 rounded-lg shadow-sm">
+            <h1 id="saudacao" class="text-xl font-semibold text-gray-800">Olá!</h1>
+        </header>
+
+        <section class="bg-white p-4 rounded-lg shadow-sm border">
+            <h2 class="text-sm font-bold uppercase text-gray-500 mb-3">Faturamento</h2>
+            <div class="flex flex-wrap gap-4">
+                <input type="number" id="salario" placeholder="Salário" class="flex-1 p-2 border-b outline-none" oninput="atualizarTotais()">
+                <input type="number" id="extras" placeholder="Extras" class="flex-1 p-2 border-b outline-none" oninput="atualizarTotais()">
+                <input type="number" id="doacoes" placeholder="Doações" class="flex-1 p-2 border-b outline-none" oninput="atualizarTotais()">
+                <div class="p-2 font-bold bg-gray-50 rounded">Caixa: R$ <span id="totalCaixa">0.00</span></div>
+            </div>
+        </section>
+
+        <section class="bg-white p-6 rounded-lg shadow-sm border">
+            <h2 class="text-lg font-bold mb-4">Gerenciador de Custos</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
+                <input type="text" id="nomeCusto" placeholder="Nome do custo" class="p-2 border rounded">
+                <input type="number" id="valorCusto" placeholder="Valor total" class="p-2 border rounded">
+                <input type="number" id="parcelas" placeholder="Parcelas" class="p-2 border rounded">
+                <input type="date" id="dataCusto" class="p-2 border rounded">
+            </div>
+            <button onclick="adicionarCusto()" class="w-full bg-indigo-600 text-white py-2 rounded mb-4">Cadastrar Custo</button>
+            <table class="w-full text-left">
+                <tbody id="listaCustos"></tbody>
+            </table>
+        </section>
+
+        <button onclick="encerrarMes()" class="w-full py-3 bg-green-600 text-white font-bold rounded-lg shadow">Encerrar Mês e Salvar Extrato</button>
+
+        <section class="bg-white p-6 rounded-lg shadow-sm border">
+            <h2 class="text-lg font-bold mb-4">Extratos Anteriores</h2>
+            <div id="historico" class="space-y-2"></div>
+        </section>
+    </div>
+
+    <script>
+        // Lógica de Perfil
+        window.onload = () => {
+            const nome = localStorage.getItem('userName');
+            if (!nome) {
+                document.getElementById('modalCadastro').classList.remove('hidden');
+            } else {
+                document.getElementById('saudacao').innerText = `Olá, ${nome}!`;
+            }
+            renderizar();
+        };
+
+        function salvarPerfil() {
+            const nome = document.getElementById('userName').value;
+            localStorage.setItem('userName', nome);
+            document.getElementById('modalCadastro').classList.add('hidden');
+            document.getElementById('saudacao').innerText = `Olá, ${nome}!`;
+        }
+
+        // Gestão Financeira
+        let custos = JSON.parse(localStorage.getItem('custos')) || [];
+
+        function adicionarCusto() {
+            const nome = document.getElementById('nomeCusto').value;
+            const valorTotal = parseFloat(document.getElementById('valorCusto').value);
+            const numParcelas = parseInt(document.getElementById('parcelas').value) || 1;
+            const dataBase = new Date(document.getElementById('dataCusto').value);
+
+            for (let i = 0; i < numParcelas; i++) {
+                let data = new Date(dataBase);
+                data.setMonth(data.getMonth() + i);
+                custos.push({ 
+                    nome: `${nome} (${i+1}/${numParcelas})`, 
+                    valor: (valorTotal/numParcelas).toFixed(2), 
+                    data: data.toISOString().split('T')[0] 
+                });
+            }
+            localStorage.setItem('custos', JSON.stringify(custos));
+            renderizar();
+        }
+
+        function atualizarTotais() {
+            const s = parseFloat(document.getElementById('salario').value) || 0;
+            const e = parseFloat(document.getElementById('extras').value) || 0;
+            const d = parseFloat(document.getElementById('doacoes').value) || 0;
+            document.getElementById('totalCaixa').innerText = (s + e + d).toFixed(2);
+        }
+
+        function encerrarMes() {
+            const historico = JSON.parse(localStorage.getItem('extratos')) || [];
+            historico.push({ mes: new Date().getMonth(), dados: custos });
+            localStorage.setItem('extratos', JSON.stringify(historico));
+            localStorage.removeItem('custos');
+            location.reload();
+        }
+
+        function renderizar() {
+            document.getElementById('listaCustos').innerHTML = custos.map(c => `
+                <tr class="border-b text-sm">
+                    <td class="p-2">${c.nome}</td>
+                    <td class="p-2">R$ ${c.valor}</td>
+                    <td class="p-2">${c.data}</td>
+                </tr>`).join('');
+        }
+    </script>
+</body>
+</html>
